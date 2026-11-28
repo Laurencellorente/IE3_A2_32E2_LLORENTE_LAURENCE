@@ -1,7 +1,7 @@
 // API client for the Courses page
 // Base URL for the API – same domain, same port
 // API base URL — hardcoded; app must run on port 8000 (see launchSettings + instructions). NOT relative.
-const API_BASE = 'http://localhost:8000/api/courses';
+const API_BASE = 'https://localhost:8000/api/courses';
 
 /** Load all courses and populate the table */
 async function loadCourses() {
@@ -74,10 +74,10 @@ async function saveCourse() {
       body: JSON.stringify(dto),
     });
     if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || `Error ${res.status}`);
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || err.title || `Error ${res.status}`);
     }
-    const saved = await res.json();
+    // PUT returns 204 No Content, so there is no JSON body to parse.
     alert(`Course ${id ? 'updated' : 'created'} successfully.`);
     resetForm();
     loadCourses();
@@ -118,16 +118,3 @@ async function deleteCourse(id) {
     alert(err.message);
   }
 }
-
-/** Reset form to add mode */
-function resetForm() {
-  document.getElementById('courseId').value = '';
-  document.getElementById('courseCode').value = '';
-  document.getElementById('courseTitle').value = '';
-  document.getElementById('courseSubject').value = '';
-  document.getElementById('courseCredits').value = '';
-  document.getElementById('formTitle').textContent = 'Add Course';
-}
-
-// Load courses on page load
-window.addEventListener('DOMContentLoaded', loadCourses);

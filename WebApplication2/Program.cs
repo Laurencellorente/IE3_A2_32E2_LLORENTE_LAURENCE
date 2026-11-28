@@ -3,7 +3,6 @@ using IE3_P1.Data;
 using IE3_P1.Repositories;
 using Microsoft.Extensions.FileProviders;
 
-
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -12,6 +11,8 @@ builder.Services.AddDbContext<SqliteDbContext>(options =>
 
 builder.Services.AddScoped<IStudentsRepository, StudentsRepository>();
 builder.Services.AddScoped<ICoursesRepository, CoursesRepository>();
+builder.Services.AddScoped<ISubjectsRepository, SubjectsRepository>();
+builder.Services.AddScoped<IEnrollmentsRepository, EnrollmentsRepository>();
 
 // Allow hard-wired pages (http://localhost:8000) to call the API regardless of origin.
 builder.Services.AddCors(options =>
@@ -21,12 +22,12 @@ builder.Services.AddControllers()
     .AddJsonOptions(options =>
     {
         options.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
+        // Pages send/expect gender as "Male" / "Female" / "DoNotSpecify", not 0 / 1 / 2.
+        options.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
     });
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
-
-
 
 var app = builder.Build();
 
@@ -38,30 +39,30 @@ if (app.Environment.IsDevelopment())
 }
 
 // Serve hard-wired static pages. app.UseStaticFiles() BEFORE app.UseHttpsRedirection() / app.MapControllers().
-app.UseDefaultFiles();                                  // app/wwwroot -> index.* etc.
-app.UseStaticFiles();                                   // serves app/wwwroot if present
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 var repoRootWwwroot = Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, "..", "wwwroot"));
 if (Directory.Exists(repoRootWwwroot))
 {
-    // Default page (not MVC): serve repo-root wwwroot/instructions.html at "/".
-    app.UseDefaultFiles(new DefaultFilesOptions
-    {
-        FileProvider = new PhysicalFileProvider(repoRootWwwroot),
-        DefaultFileNames = new List<string> { "instructions.html", "index.html", "index.htm", "default.html", "default.htm" }
-    });
     app.UseStaticFiles(new StaticFileOptions
     {
-        FileProvider = new PhysicalFileProvider(repoRootWwwroot)   // repo-root wwwroot (this project keeps pages there)
+        FileProvider = new PhysicalFileProvider(repoRootWwwroot)
     });
 }
 
-app.UseHttpsRedirection();
+// NOTE: HTTPS redirection is disabled on purpose. The pages call http://localhost:8000,
+// and a redirect to https would break those fetch() calls.
+// app.UseHttpsRedirection();
 
-app.UseCors();                                          // hard-wired localhost:8000 pages can call API
+app.UseCors(); // hard-wired localhost:8000 pages can call API
 
 app.UseAuthorization();
 
 app.MapControllers();
+
+// There is no index.html, so send "/" to the first page.
+app.MapGet("/", () => Results.Redirect("/instructions.html"));
 
 // Minimal API (not MVC): expose repository instruction markdown files for instructions.html.
 app.MapGet("/api/instructions", (IWebHostEnvironment env) =>
